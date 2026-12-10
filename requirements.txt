@@ -5,3 +5,4 @@ starlette>=0.37
 uvicorn>=0.30
 # optional: LAZ (compressed LAS) support
 # laspy[lazrs]>=2.5
+lazrs
