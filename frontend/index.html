@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PCS-View - Point Cloud Survey Analysis</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo">&#9670;</span> PCS-View <small id="ver"></small></div>
+  <div class="grow"></div>
+  <span id="status" class="muted"></span>
+  <button id="btnKey" class="ghost" title="API key (only needed if the server requires one)">API key</button>
+</header>
+
+<main class="layout">
+  <aside class="side">
+    <section class="card" id="uploadCard">
+      <h2>Datasets</h2>
+      <label class="drop" id="drop">
+        <input type="file" id="file" hidden>
+        <b>Drop a point cloud here</b> or click to choose<br>
+        <span class="muted" id="fmts">LAS, LAZ, PLY, XYZ, CSV, TXT, PTS</span>
+      </label>
+      <div class="row"><label>Units of the file</label>
+        <select id="upUnit"><option value="m">metres</option><option value="ft">feet</option><option value="us-ft">US survey feet</option></select></div>
+      <div id="uploadMsg" class="msg"></div>
+      <ul id="dsList" class="list"></ul>
+    </section>
+
+    <section class="card" id="infoCard" hidden>
+      <h2>Dataset</h2>
+      <div id="dsInfo"></div>
+    </section>
+
+    <nav class="tabs" id="tabs" hidden>
+      <button data-tab="qa" class="on">Quality</button><button data-tab="ground">Ground</button><button data-tab="volume">Volume</button>
+      <button data-tab="cutfill">Cut/Fill</button><button data-tab="contours">Contours</button><button data-tab="sections">Sections</button>
+      <button data-tab="road">Road</button><button data-tab="export">Export</button>
+    </nav>
+
+    <section class="card tool" id="tab-qa">
+      <h3>Data quality assessment</h3>
+      <p class="muted">Density, voids, duplicates, outliers and coordinate sanity checks. Run this first.</p>
+      <button class="primary" id="runQA">Run quality check</button><div class="out" id="outQA"></div>
+    </section>
+
+    <section class="card tool" id="tab-ground" hidden>
+      <h3>Ground classification</h3>
+      <p class="muted">Progressive morphological filter. Objects must be taller than <i>min object height</i> and narrower than <i>max object width</i> to be separated.</p>
+      <div class="grid2">
+        <label>Cell size<input type="number" id="gCell" value="1" step="0.1" min="0.05"></label>
+        <label>Max object width<input type="number" id="gWin" value="33" step="1" min="2"></label>
+        <label>Min object height<input type="number" id="gDh" value="2.5" step="0.1" min="0.05"></label>
+        <label>Terrain slope (rise/run)<input type="number" id="gSlope" value="0.3" step="0.05" min="0.01" max="2"></label>
+        <label>Point tolerance<input type="number" id="gTol" value="0.3" step="0.05" min="0.01"></label>
+        <label class="chk"><input type="checkbox" id="gNoise"> Flag outliers as noise</label>
+      </div>
+      <button class="primary" id="runGround">Classify ground</button><div class="out" id="outGround"></div>
+    </section>
+
+    <section class="card tool" id="tab-volume" hidden>
+      <h3>Stockpile / surface volume</h3>
+      <div class="grid2">
+        <label>Surface<select id="vSrc"><option value="all">All points</option><option value="ground">Ground only</option><option value="nonground">Non-ground</option></select></label>
+        <label>Grid cell (optional)<input type="number" id="vCell" step="0.05" min="0.01" placeholder="auto"></label>
+        <label>Base<select id="vBase"><option value="plane">Plane fitted to boundary</option><option value="triangulated">Triangulated from boundary</option><option value="elevation">Fixed elevation</option><option value="lowest">Lowest boundary point</option></select></label>
+        <label>Base elevation<input type="number" id="vElev" step="0.01" placeholder="for fixed elevation"></label>
+      </div>
+      <div class="btns"><button id="pickBoundary">Pick boundary</button><button id="undoBoundary" class="ghost">Undo</button><button id="clearBoundary" class="ghost">Clear</button></div>
+      <p class="muted" id="boundaryInfo">No boundary. Click points on the cloud to outline the footprint (Pick boundary, then click), at least 3.</p>
+      <button class="primary" id="runVolume">Calculate volume</button><div class="out" id="outVolume"></div>
+    </section>
+
+    <section class="card tool" id="tab-cutfill" hidden>
+      <h3>Cut and fill</h3>
+      <div class="grid2">
+        <label>Existing surface<select id="cSrc"><option value="all">All points</option><option value="ground">Ground only</option></select></label>
+        <label>Grid cell (optional)<input type="number" id="cCell" step="0.05" min="0.01" placeholder="auto"></label>
+        <label>Design<select id="cType"><option value="elevation">Level (elevation)</option><option value="surface">Another dataset</option></select></label>
+        <label id="cElevL">Design elevation<input type="number" id="cElev" step="0.01"></label>
+        <label id="cDsL" hidden>Design dataset<select id="cDs"></select></label>
+      </div>
+      <label class="chk"><input type="checkbox" id="cUsePoly"> Limit to the picked boundary (Volume tab)</label>
+      <button class="primary" id="runCut">Calculate</button><div class="out" id="outCut"></div>
+    </section>
+
+    <section class="card tool" id="tab-contours" hidden>
+      <h3>Contours</h3>
+      <div class="grid2">
+        <label>Surface<select id="kSrc"><option value="all">All points</option><option value="ground">Ground only</option></select></label>
+        <label>Interval<input type="number" id="kInt" value="1" step="0.1" min="0.01"></label>
+        <label>Index every<input type="number" id="kIdx" value="5" min="0" max="100"></label>
+        <label>Smoothing<select id="kSm"><option value="0">None (exact)</option><option value="1">Light</option><option value="2">Medium</option></select></label>
+      </div>
+      <div class="btns"><button class="primary" id="runContours">Generate</button><button class="ghost" id="clearContours">Hide</button></div>
+      <div class="out" id="outContours"></div>
+    </section>
+
+    <section class="card tool" id="tab-sections" hidden>
+      <h3>Alignment, profile and earthworks</h3>
+      <div class="btns"><button id="pickAlign">Pick alignment</button><button id="undoAlign" class="ghost">Undo</button><button id="clearAlign" class="ghost">Clear</button></div>
+      <p class="muted" id="alignInfo">No alignment. Click points along the centreline (at least 2).</p>
+      <div class="grid2">
+        <label>Surface<select id="sSrc"><option value="all">All points</option><option value="ground">Ground only</option></select></label>
+        <label>Start station<input type="number" id="sS0" value="0" step="1"></label>
+        <label>Station spacing<input type="number" id="sSp" value="10" step="1" min="0.5"></label>
+        <label>Section step<input type="number" id="sSt" value="0.25" step="0.05" min="0.02"></label>
+      </div>
+      <button id="runProfile">Longitudinal profile</button>
+      <canvas id="chProfile" class="chart" hidden></canvas>
+      <details><summary>Design (earthworks)</summary>
+        <label>Vertical profile: one &quot;station, elevation&quot; per line<textarea id="sVert" rows="3" placeholder="0, 101.50&#10;200, 103.20"></textarea></label>
+        <div class="grid2">
+          <label>Half-width left<input type="number" id="tWL" value="5" step="0.1"></label>
+          <label>Half-width right<input type="number" id="tWR" value="5" step="0.1"></label>
+          <label>Cross-fall left (%)<input type="number" id="tCL" value="-2" step="0.1"></label>
+          <label>Cross-fall right (%)<input type="number" id="tCR" value="-2" step="0.1"></label>
+          <label>Cut slope (H:1V)<input type="number" id="tCut" value="2" step="0.1" min="0.1"></label>
+          <label>Fill slope (H:1V)<input type="number" id="tFill" value="2" step="0.1" min="0.1"></label>
+          <label>Fill factor (shrink/swell)<input type="number" id="tShr" value="1" step="0.01" min="0.5"></label>
+        </div>
+        <button class="primary" id="runSections">Compute earthworks</button>
+      </details>
+      <div class="out" id="outSections"></div>
+      <label id="secSliderL" hidden>Section <span id="secLbl"></span><input type="range" id="secSlider" min="0" value="0"></label>
+      <canvas id="chSection" class="chart" hidden></canvas>
+      <canvas id="chMass" class="chart" hidden></canvas>
+    </section>
+
+    <section class="card tool" id="tab-road" hidden>
+      <h3>Road geometry calculator</h3>
+      <p class="muted">Metric formulas (e + f = V&sup2; / 127R). The friction limit depends on your national standard; default is indicative - set it explicitly.</p>
+      <div class="grid2">
+        <label>Design speed (km/h)<input type="number" id="rV" value="80"></label>
+        <label>Radius (m)<input type="number" id="rR" value="250"></label>
+        <label>Max superelevation e<input type="number" id="rE" value="0.06" step="0.01"></label>
+        <label>Side friction f (optional)<input type="number" id="rF" step="0.01" placeholder="table default"></label>
+        <label>Grade (+up, decimal)<input type="number" id="rG" value="0" step="0.01"></label>
+        <label>Deflection angle (deg)<input type="number" id="rD" value="40"></label>
+      </div>
+      <button class="primary" id="runRoad">Calculate</button><div class="out" id="outRoad"></div>
+    </section>
+
+    <section class="card tool" id="tab-export" hidden>
+      <h3>Export</h3>
+      <div class="btns wrap">
+        <button data-export="las">LAS</button><button data-export="ply">PLY</button><button data-export="csv">CSV</button>
+        <button data-export="las?only=ground">Ground only (LAS)</button>
+        <button data-export="landxml?source=all">LandXML TIN</button><button data-export="landxml?source=ground">LandXML ground TIN</button>
+      </div>
+      <p class="muted">Exports use full-precision coordinates. Calculation reports and DXF/GeoJSON contours are linked from each result.</p>
+    </section>
+  </aside>
+
+  <section class="stage">
+    <canvas id="gl"></canvas><canvas id="overlay"></canvas>
+    <div class="toolbar">
+      <button id="vFit" title="Fit to data">Fit</button><button id="vTop" title="Plan view">Top</button>
+      <select id="vColor" title="Colour by"></select>
+      <label class="sz">Size <input type="range" id="vSize" min="1" max="8" value="2" step="0.5"></label>
+    </div>
+    <div class="legend" id="legend" hidden></div>
+    <div class="hud" id="hud">Left-drag rotate, right-drag (or Shift) pan, wheel zoom</div>
+    <div class="empty" id="empty">Upload or select a dataset to begin</div>
+  </section>
+</main>
+<div id="toast" class="toast" hidden></div>
+<script src="viewer.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+data/
+.venv/
+venv/
+node_modules/
+electron/dist/
+.pytest_cache/
+.DS_Store
+.idea/

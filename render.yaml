@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: pcs-view
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: standard            # large clouds need RAM: ~1.5 GB for a 1.5M-point surface. The free tier (512 MB) is too small.
+    healthCheckPath: /api/health
+    disk:
+      name: pcs-data
+      mountPath: /data
+      sizeGB: 20
+    envVars:
+      - key: PCS_API_KEY
+        generateValue: true   # clients must send this as X-API-Key
+      - key: PCS_MAX_UPLOAD_MB
+        value: "2048"
+      - key: PCS_MAX_POINTS
+        value: "20000000"
