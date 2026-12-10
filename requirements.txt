@@ -3,3 +3,4 @@ uvicorn[standard]
 laspy[lazrs]
 numpy
 python-multipart
+scipy
